@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>房間選單 - 出遊輕鬆GO</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #E6DED3;
+            font-family: "Microsoft JhengHei", sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            position: relative;
+        }
+
+        /* 頂部導覽與頭貼區域 */
+        .top-bar {
+            position: absolute;
+            top: 20px;
+            right: 40px;
+            display: flex;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .profile-circle {
+            width: 60px;
+            height: 60px;
+            background-color: #FFFFFF; /* 改成白色背景比較突出 */
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0px 4px 10px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: #4B2C7F; /* 深紫色圖示 */
+        }
+
+        .profile-circle:hover {
+            transform: scale(1.05);
+            transition: transform 0.2s;
+        }
+
+        /* 登出彈窗 */
+        .user-popover {
+            display: none;
+            position: absolute;
+            top: 75px;
+            right: 0;
+            background-color: #CDC1B0;
+            width: 280px;
+            padding: 30px;
+            border-radius: 40px;
+            box-shadow: 0px 15px 30px rgba(0,0,0,0.2);
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .popover-row {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #4A3E31;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 25px;
+            width: 100%;
+            justify-content: space-between;
+        }
+
+        /* ★★★ 修改重點：名字顯示框樣式 ★★★ */
+        .user-name-box {
+            background-color: #FFFFFF;
+            padding: 8px 15px;
+            border-radius: 15px;
+            min-width: 120px;
+            text-align: center;
+            cursor: pointer; /* 讓滑鼠變成手指 */
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-grow: 1;
+            transition: background 0.2s;
+        }
+
+        .user-name-box:hover {
+            background-color: #f2f2f2;
+        }
+
+        .edit-icon {
+            font-size: 0.9rem;
+            color: #888;
+            margin-left: 8px;
+        }
+
+        .logout-btn {
+            background-color: #FFFFFF;
+            border: none;
+            padding: 12px 40px;
+            border-radius: 30px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #4A3E31;
+            cursor: pointer;
+            width: 100%;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        /* 2x3 網格容器 */
+        .menu-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 240px);
+            grid-template-rows: repeat(2, 240px);
+            gap: 40px;
+        }
+
+        .feature-btn {
+            background-color: #CDC1B0;
+            border: none;
+            border-radius: 50px;
+            font-size: 2.2rem;
+            font-weight: bold;
+            color: #333333;
+            cursor: pointer;
+            box-shadow: 0px 10px 25px rgba(0,0,0,0.08);
+            transition: transform 0.2s, background-color 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .feature-btn:hover {
+            background-color: #BCB0A0;
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar">
+        <div class="profile-circle" onclick="togglePopover()">
+            <i class="fa-solid fa-user"></i>
+        </div>
+        
+        <div id="userPopover" class="user-popover">
+            <div class="popover-row">
+                <span>帳號</span> 
+                <div class="user-name-box" onclick="changeName()" title="點擊修改暱稱">
+                    <span id="currentUserName">載入中...</span>
+                    <i class="fa-solid fa-pen edit-icon"></i>
+                </div>
+            </div>
+            <button class="logout-btn" onclick="handleLogout()">登出</button>
+        </div>
+    </div>
+
+    <div class="menu-grid">
+        <button class="feature-btn" onclick="openFeature('date')">日期</button>
+        <button class="feature-btn" onclick="openFeature('location')">地點</button>
+        <button class="feature-btn" onclick="openFeature('hotel')">住宿</button>
+        <button class="feature-btn" onclick="openFeature('spots')">景點</button>
+        <button class="feature-btn" onclick="openFeature('expense')">支出</button>
+        <button class="feature-btn" onclick="openFeature('settlement')">支出結算</button>
+    </div>
+
+    <script>
+        // 設定 Apps Script 的網址
+        const API_URL = "https://script.google.com/macros/s/AKfycbwZav4pKUDFvI7q6vdtsU7RHkco_1NyRDEbIyBiHTkMyOD9Odn0O-x1bxMl-I_cuPrmdw/exec";
+
+        // 初始化：顯示帳號名稱
+        window.onload = function() {
+            const user = localStorage.getItem('loginUser');
+            const room = localStorage.getItem('roomName');
+
+            // 安全檢查：若沒登入或沒選房間，踢回首頁
+            if (!user) {
+                alert("請先登入");
+                location.href = 'index.html';
+            } else if (!room) {
+                alert("請先選擇房間");
+                location.href = 'home.html';
+            }
+
+            document.getElementById('currentUserName').innerText = user;
+        };
+
+        // 切換登出彈窗顯示/隱藏
+        function togglePopover() {
+            const popover = document.getElementById('userPopover');
+            popover.style.display = (popover.style.display === 'flex') ? 'none' : 'flex';
+        }
+
+        // ★★★ 修改名字的功能 (與其他頁面同步) ★★★
+        async function changeName() {
+            const currentUser = localStorage.getItem('loginUser');
+            const newName = prompt("請輸入新的暱稱：", currentUser);
+            
+            if (newName && newName.trim() !== "" && newName !== currentUser) {
+                 const nameSpan = document.getElementById('currentUserName');
+                 const originalText = nameSpan.innerText;
+                 nameSpan.innerText = "更新中...";
+                 
+                 try {
+                     const r = await fetch(API_URL, {
+                         method: 'POST',
+                         body: JSON.stringify({
+                             action: 'updateUsername',
+                             oldName: currentUser,
+                             newName: newName.trim()
+                         })
+                     });
+                     const txt = await r.text();
+                     
+                     if (txt === "success") {
+                         alert("更名成功！頁面將重新整理。");
+                         localStorage.setItem('loginUser', newName.trim());
+                         location.reload(); // 重新整理以更新顯示
+                     } else if (txt === "exists") {
+                         alert("此暱稱已有人使用，請換一個。");
+                         nameSpan.innerText = originalText;
+                     } else {
+                         alert("更名失敗：" + txt);
+                         nameSpan.innerText = originalText;
+                     }
+                 } catch (e) {
+                     alert("連線錯誤，請檢查網路。");
+                     nameSpan.innerText = originalText;
+                 }
+            }
+        }
+
+        // 登出功能
+        function handleLogout() {
+            if(confirm("確定要登出嗎？")) {
+                localStorage.clear();
+                location.href = 'index.html';
+            }
+        }
+
+        // 頁面跳轉邏輯
+        function openFeature(type) {
+            console.log("進入功能：" + type);
+            if (type === 'date') location.href = 'date-plan.html';
+            else if (type === 'location') location.href = 'location.html'; // 假設你有這個頁面
+            else if (type === 'hotel') location.href = 'hotel.html';       // 假設你有這個頁面
+            else if (type === 'spots') location.href = 'spots.html';
+            else if (type === 'expense') location.href = 'expense.html';   // 假設你有這個頁面
+            else if (type === 'settlement') location.href = 'settle.html';
+            else alert("「" + type + "」功能尚未連結！");
+        }
+
+        // 點擊頁面其他地方關閉彈窗
+        window.onclick = function(event) {
+            const popover = document.getElementById('userPopover');
+            const profile = document.querySelector('.profile-circle');
+            // 確保點擊的不是彈窗本身，也不是頭像按鈕
+            if (!popover.contains(event.target) && !profile.contains(event.target)) {
+                popover.style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>
